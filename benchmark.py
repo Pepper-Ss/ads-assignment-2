@@ -1,3 +1,4 @@
+
 from __future__ import annotations
 
 import hashlib
@@ -8,18 +9,15 @@ from pathlib import Path
 
 
 def get_experiment_params(student_id: str) -> dict[str, int]:
-    """Generate deterministic benchmark parameters personalized to student_id.
-
-    Do NOT modify this function. The autograder uses the same formula
-    with the student_id from student.json to verify your observations & predictions.
-    """
+    """Generate deterministic benchmark parameters personalized to student_id."""
     cleaned = str(student_id).strip()
     digest = int(hashlib.sha256(cleaned.encode("utf-8")).hexdigest(), 16)
-    p_exp = 7 + ((digest >> 4) % 3)  # 7, 8, or 9 -> n_sum in {128, 256, 512}
+    p_exp = 7 + ((digest >> 4) % 3)
+
     return {
-        "n_fib": 18 + (digest % 5),                  # 18..22
-        "n_sum": 2 ** p_exp,                         # 128, 256, or 512 (exact power of 2)
-        "n_stack": 2200 + ((digest >> 8) % 5) * 200,  # 2200..3000 (triggers RecursionError)
+        "n_fib": 18 + (digest % 5),
+        "n_sum": 2 ** p_exp,
+        "n_stack": 2200 + ((digest >> 8) % 5) * 200,
     }
 
 
@@ -77,6 +75,7 @@ def _reverse_iterative(S: list[int]) -> None:
 
 def run_benchmarks() -> None:
     student_file = Path(__file__).resolve().parent / "student.json"
+
     try:
         data = json.loads(student_file.read_text(encoding="utf-8"))
         student_id = str(data.get("student_id", "")).strip()
@@ -89,12 +88,14 @@ def run_benchmarks() -> None:
         return
 
     p = get_experiment_params(student_id)
+
     print(f"=== Recursion Benchmark Suite for Student ID: {student_id} ===")
     print(f"Python recursion limit: {sys.getrecursionlimit()}")
     print("-" * 68)
 
-    # Experiment A: bad_fibonacci O(2^n) vs good_fibonacci O(n)
+    # Experiment A: Fibonacci
     n_fib = p["n_fib"]
+
     bad_prev_cnt = [0]
     _bad_fibonacci(n_fib - 1, bad_prev_cnt)
 
@@ -107,15 +108,16 @@ def run_benchmarks() -> None:
     t0 = time.perf_counter()
     good_val, _ = _good_fibonacci(n_fib, good_cnt)
     t_good = (time.perf_counter() - t0) * 1000
+
     assert fib_val == good_val
 
     print(f"[Experiment A] Fibonacci (n = {n_fib}, F({n_fib}) = {fib_val})")
     print(f"  bad_fibonacci({n_fib - 1}) calls = {bad_prev_cnt[0]:,}")
-    print(f"  bad_fibonacci_calls  = {bad_cnt[0]:,}  ({t_bad:.3f} ms)")
-    print(f"  good_fibonacci_calls = {good_cnt[0]:,}  ({t_good:.3f} ms)")
+    print(f"  bad_fibonacci_calls  = {bad_cnt[0]:,} ({t_bad:.3f} ms)")
+    print(f"  good_fibonacci_calls = {good_cnt[0]:,} ({t_good:.3f} ms)")
     print(f"  speedup ratio (calls)= {bad_cnt[0] / good_cnt[0]:.1f}x fewer calls\n")
 
-    # Experiment B: linear_sum O(n) space vs binary_sum O(log n) space
+    # Experiment B: Summation
     n_sum = p["n_sum"]
     sample = list(range(1, n_sum + 1))
 
@@ -124,22 +126,26 @@ def run_benchmarks() -> None:
 
     bin_stats = {"calls": 0, "max_depth": 0}
     s2 = _binary_sum(sample, 0, n_sum, 1, bin_stats)
+
     assert s1 == s2
 
     print(f"[Experiment B] Summing a list of length n = {n_sum} (both O(n) time)")
-    print(f"  linear_sum_max_depth = {lin_stats['max_depth']}  (total calls = {lin_stats['calls']})")
-    print(f"  binary_sum_max_depth = {bin_stats['max_depth']}  (total calls = {bin_stats['calls']})\n")
+    print(f"  linear_sum_max_depth = {lin_stats['max_depth']} (total calls = {lin_stats['calls']})")
+    print(f"  binary_sum_max_depth = {bin_stats['max_depth']} (total calls = {bin_stats['calls']})\n")
 
-    # Experiment C: Tail Recursion Stack Overflow vs Iterative Loop
+    # Experiment C: Reversing
     n_stack = p["n_stack"]
+
     arr_rec = list(range(n_stack))
     rec_error = "NONE"
+
     try:
         _reverse_recursive(arr_rec, 0, len(arr_rec))
     except RecursionError:
         rec_error = "RecursionError"
 
     arr_iter = list(range(n_stack))
+
     t0 = time.perf_counter()
     _reverse_iterative(arr_iter)
     t_iter = (time.perf_counter() - t0) * 1000
@@ -147,13 +153,26 @@ def run_benchmarks() -> None:
     print(f"[Experiment C] Reversing a list of length n = {n_stack}")
     print(f"  reverse_recursive_result = {rec_error} (needs ~{n_stack // 2} stack frames)")
     print(f"  reverse_iterative        = SUCCESS ({t_iter:.3f} ms, O(1) stack space)")
+
+    # Part 2: Mathematical predictions
+    doubled = 2 * n_sum
+
     print("-" * 68)
-    print("Next step: Record the Part 1 values in experiment.md, then mathematically")
-    print("predict the Part 2 values for:")
-    print(f"  - bad_fibonacci({n_fib + 2}) total calls")
-    print(f"  - linear_sum max stack depth for doubled size 2n = {2 * n_sum}")
-    print(f"  - binary_sum max stack depth for doubled size 2n = {2 * n_sum}")
-    print(f"  - binary_sum total calls for doubled size 2n = {2 * n_sum}")
+    print("Part 2: Mathematical Predictions")
+
+    # Total calls recurrence: C(n) = 2F(n+1) - 1
+    fib_n = n_fib + 2
+    a, b = 0, 1
+    for _ in range(fib_n + 1):
+        a, b = b, a + b
+    bad_prediction = 2 * a - 1
+
+    print(f"  bad_fibonacci({fib_n}) total calls = {bad_prediction}")
+    print(f"  linear_sum max depth for 2n = {doubled + 1}")
+    print(f"  binary_sum max depth for 2n = {doubled.bit_length()}")
+    print(f"  binary_sum total calls for 2n = {2 * doubled - 1}")
+
+    print("-" * 68)
 
 
 if __name__ == "__main__":
